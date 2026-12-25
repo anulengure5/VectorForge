@@ -4,6 +4,12 @@
 
 The C++17 library in `src/` owns IDs, numerical kernels, ranking, graph construction, clustering, quantization, persistence and retrieval. It uses standard containers, threads and compiler SIMD reductions. Python drives data preparation, experiments and the HTTP service. React renders the returned records. SIFT already provides descriptors, so this workload requires no embedding model or accelerator runtime. The Discover tab uses the same engine with a cosine index.
 
+### Browser deployment
+
+GitHub Pages serves the same React application with a browser transport selected by Vite's `pages` build mode. The search worker loads gzip-compressed, checksummed snapshots on demand. Emscripten compiles the native answer functions into a WebAssembly module. One worker serializes requests against a single active index. Show lookups and filters run in JavaScript, and the C++ code computes the rankings, MMR scores, exact reference and traversal trace. Free text uses the [Xenova ONNX conversion of BGE-small](https://huggingface.co/Xenova/bge-small-en-v1.5) with quantized weights and CLS pooling. Quantization and tokenization can change recommendations compared with the desktop encoder.
+
+The [index workflow](.github/workflows/indexes.yml) regenerates the three smaller SIFT snapshots and a TV catalogue from public data on a Linux runner. Public files in the site include the selected TV records and compressed search indexes. The repository keeps the preparation code and recorded results. The [Pages workflow](.github/workflows/pages.yml) builds the browser bundle, tests the assembled site in headless Chrome and deploys only after those tests pass. To refresh data, run **Prepare browser indexes** followed by **Publish browser demo** on main. Repeat both if the 30-day intermediate build artifacts have expired. An existing deployment remains available when the intermediate artifacts expire.
+
 ### TV series discovery
 
 The downloader stores a gzip file per TVmaze page and its uncompressed SHA-256 in a release manifest. It stops at the first 404, checks for subsequent pages and cross-checks the public update feed. Direct lookups settle differing IDs. The auditor checks checksums, ID uniqueness and page boundaries before cleaning synopsis HTML, applying the filters in the README and retaining one entry per normalized synopsis. Duplicate ties favor the higher TVmaze weight.

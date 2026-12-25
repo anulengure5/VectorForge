@@ -2,13 +2,21 @@
 
 [![Tests](https://github.com/anulengure5/VectorForge/actions/workflows/test.yml/badge.svg)](https://github.com/anulengure5/VectorForge/actions/workflows/test.yml)
 
-[Architecture](DESIGN.md) · [SIFT benchmarks](results/summary.csv) · [Diversity experiment](results/tvmaze-mmr.json)
+**[Open the live search lab](https://anulengure5.github.io/VectorForge/)** · **[Try TV Discovery](https://anulengure5.github.io/VectorForge/#discover)** · [Architecture](DESIGN.md) · [SIFT benchmarks](results/summary.csv)
 
-A C++17 vector search engine with exact retrieval, HNSW, IVF-Flat and residual IVF-PQ. One local React app includes the SIFT search lab, benchmark plots and TV series discovery. The prepared indexes and topic encoder run locally. Posters and outbound links use the network.
+A C++17 vector search engine with exact retrieval, HNSW, IVF-Flat and residual IVF-PQ. The React app includes the SIFT search lab, benchmark plots and TV series discovery. The hosted version runs C++ in your browser through WebAssembly. The local version communicates with native workers through a Python server.
 
 ![TV Discovery showing recommendations and the diversity slider](assets/discovery.png)
 
-**First time here?** Follow [the SIFT setup](#reproduce-the-sift-lab-from-source) or [the TV catalogue setup](#rebuild-discover). The two tabs can be prepared independently. Dataset downloads, generated indexes, model files and native binaries stay outside the source repository.
+## Try it online
+
+1. Select **Search**, switch between HNSW and IVF-PQ and replay the graph or inverted lists. The browser starts with 10K vectors. It downloads each index on demand.
+2. Open **Benchmarks** for the recorded native results through 1M vectors. Live browser search supports 1K, 10K and 100K to limit memory use. The local build also supports live 1M queries.
+3. Open **Discover**, pick a series and adjust MMR diversity. **Describe** loads a quantized encoder on first use. Searches run on your device. Posters load from TVmaze.
+
+Browser latency depends on your hardware. Recorded native benchmarks use the machine and configurations in the results files. The hosted catalogue is built from a fresh TVmaze export, so titles and recommendations can differ from the [recorded diversity experiment](results/tvmaze-mmr.json).
+
+**Running locally?** Follow [the SIFT setup](#reproduce-the-sift-lab-from-source) or [the TV catalogue setup](#rebuild-discover). The two tabs can be prepared independently. Dataset downloads, generated indexes, model files and native binaries stay outside the source repository.
 
 ## Run the prepared workspace
 
