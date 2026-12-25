@@ -1,0 +1,27 @@
+{
+  "rows": 100000,
+  "dimension": 128,
+  "m": 12,
+  "efConstruction": 80,
+  "cells": 256,
+  "blocks": 16,
+  "timings": [
+    0.0413982,
+    37.1795,
+    0.717115,
+    1.69973
+  ],
+  "cpu": "AMD64 Family 23 Model 104 Stepping 1, AuthenticAMD",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "compiler": "14.2.0",
+  "flags": [
+    "-std=c++17",
+    "-O3",
+    "-fopenmp-simd",
+    "-pthread",
+    "-Wall",
+    "-Wextra",
+    "-Isrc",
+    "-static"
+  ]
+}

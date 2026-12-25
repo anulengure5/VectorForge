@@ -1,0 +1,47 @@
+{
+  "audit": "2026-12-22",
+  "size": 10000,
+  "seed": 42,
+  "queries": 200,
+  "efSearch": 64,
+  "k": 5,
+  "pool": 32,
+  "metrics": [
+    {
+      "diversity": 0,
+      "meanPairDistance": 0.28263,
+      "meanSeedCosine": 0.73815,
+      "meanLanguages": 2.975,
+      "meanGenres": 3.035,
+      "meanReplacements": 0,
+      "candidateRecall32": 0.98797
+    },
+    {
+      "diversity": 30,
+      "meanPairDistance": 0.32666,
+      "meanSeedCosine": 0.73132,
+      "meanLanguages": 3.015,
+      "meanGenres": 3.44,
+      "meanReplacements": 1.785,
+      "candidateRecall32": 0.98797
+    },
+    {
+      "diversity": 70,
+      "meanPairDistance": 0.36153,
+      "meanSeedCosine": 0.71228,
+      "meanLanguages": 3.14,
+      "meanGenres": 3.935,
+      "meanReplacements": 3.585,
+      "candidateRecall32": 0.98797
+    },
+    {
+      "diversity": 100,
+      "meanPairDistance": 0.36346,
+      "meanSeedCosine": 0.70885,
+      "meanLanguages": 3.185,
+      "meanGenres": 4.015,
+      "meanReplacements": 3.83,
+      "candidateRecall32": 0.98797
+    }
+  ]
+}
