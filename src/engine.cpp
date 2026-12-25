@@ -8,6 +8,7 @@ using namespace vf;
 using std::string;
 using Queries = vector<vector<float>>;
 
+#ifndef __EMSCRIPTEN__
 struct Run {
     Method method;
     int budget;
@@ -73,7 +74,8 @@ void benchmark(const Index& index, const Queries& queries, const string& path) {
     std::cerr << "Measured " << index.data.size() << " rows\n";
 }
 
-void answer(const Index& index, const Queries& queries, string line, Graph::Visited& scratch) {
+#endif
+string answer(const Index& index, const Queries& queries, string line, Graph::Visited& scratch) {
     std::istringstream request(line);
     int id,method,k,budget;
     require(bool(request>>id>>method>>k>>budget) && id>=0 && id<int(queries.size())
@@ -107,9 +109,10 @@ void answer(const Index& index, const Queries& queries, string line, Graph::Visi
     out << "],\"events\":[";
     events(out,index,detail);
     out << "]}";
-    std::cout << out.str() << std::endl;
+    return out.str();
 }
 
+#ifndef __EMSCRIPTEN__
 int main(int argc, char** argv) try {
     require(argc==3 || argc==4,"engine snapshot.vf queries.f32 [results.csv]");
     auto index=load(argv[1]);
@@ -122,7 +125,7 @@ int main(int argc, char** argv) try {
         string line;
         Graph::Visited scratch;
         while (std::getline(std::cin,line)) {
-            try { answer(index,queries,line,scratch); }
+            try { std::cout << answer(index,queries,line,scratch) << std::endl; }
             catch (const std::exception&) { std::cout << "{\"error\":\"Invalid search settings\"}" << std::endl; }
         }
     }
@@ -130,3 +133,4 @@ int main(int argc, char** argv) try {
     std::cerr << e.what() << std::endl;
     return 1;
 }
+#endif

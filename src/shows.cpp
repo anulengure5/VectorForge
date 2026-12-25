@@ -8,6 +8,7 @@
 using namespace vf;
 constexpr int textDim=384, candidates=32, k=5;
 
+#ifndef __EMSCRIPTEN__
 void build(const std::string& dir,int dim) {
     require(dim>textDim && dim<=textDim+256,"Bad show dimension");
     auto path=dir+"/shows.f32";
@@ -28,7 +29,8 @@ void build(const std::string& dir,int dim) {
     Archive(dir+"/shows.vf",false).transfer(index);
 }
 
-void answer(const Index& index,const std::string& line) {
+#endif
+std::string answer(const Index& index,const std::string& line) {
     const auto& s=index.data;
     std::istringstream in(line);
     int budget,dial,nseeds,allowed;
@@ -99,9 +101,11 @@ void answer(const Index& index,const std::string& line) {
     }
     out<<"],\"events\":[";
     events(out,index,trace);
-    std::cout<<out.str()<<"]}"<<std::endl;
+    out<<"]}";
+    return out.str();
 }
 
+#ifndef __EMSCRIPTEN__
 int main(int argc,char** argv) {
     try {
         require(argc==3 || argc==4,"Usage: shows build|serve directory [dimension]");
@@ -112,10 +116,11 @@ int main(int argc,char** argv) {
         require(index.data.d>textDim && index.data.metric==Metric::Cosine &&
                 index.graph.entry>=0,"Invalid show index");
         if (action=="serve")
-            for (std::string line;std::getline(std::cin,line);) answer(index,line);
+            for (std::string line;std::getline(std::cin,line);) std::cout<<answer(index,line)<<std::endl;
         else std::cout<<index.data.size()<<std::endl;
     } catch (const std::exception& e) {
         std::cerr<<e.what()<<'\n';
         return 1;
     }
 }
+#endif

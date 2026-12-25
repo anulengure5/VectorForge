@@ -1,0 +1,79 @@
+name: Publish browser demo
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [web/**, src/**, .github/workflows/pages.yml]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: vectorforge-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build React for the project path
+        run: |
+          npm --prefix web ci
+          npm --prefix web run build -- --mode pages --base ./
+          mkdir -p web/dist/catalog
+          cp results/summary.json results/recall-*.svg web/dist/catalog/
+          python3 -c 'import json,glob;print(json.dumps(sorted([json.load(open(f)) for f in glob.glob("results/build-*.json")],key=lambda x:x["rows"])))' > web/dist/catalog/indexes.json
+      - name: Compile the C++ workers to WebAssembly
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src emscripten/emsdk:4.0.10 \
+            em++ -O3 -std=c++17 -fexceptions -Isrc src/engine.cpp src/shows.cpp src/browser.cpp \
+            --bind --no-entry -sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=worker \
+            -sALLOW_MEMORY_GROWTH -sEXPORTED_RUNTIME_METHODS=FS -o web/dist/native.mjs
+      - name: Bundle the client-side text encoder
+        run: |
+          npm install --prefix "$RUNNER_TEMP/encoder" --ignore-scripts --no-audit --no-fund @huggingface/transformers@3.7.2
+          modules="$RUNNER_TEMP/encoder/node_modules"
+          dest=web/dist/model
+          model=Xenova/bge-small-en-v1.5
+          rev=ea104dacec62c0de699686887e3f920caeb4f3e3
+          mkdir -p "$dest/$model/onnx"
+          cp "$modules/@huggingface/transformers/dist/transformers.min.js" "$dest/"
+          cp "$modules/onnxruntime-web/dist/"ort-wasm-simd-threaded*.{wasm,mjs} "$dest/"
+          for file in config.json tokenizer_config.json tokenizer.json onnx/model_quantized.onnx; do
+            curl -fsSL --retry 3 "https://huggingface.co/$model/resolve/$rev/$file" -o "$dest/$model/$file"
+          done
+          cp "$modules/@huggingface/transformers/LICENSE" "$dest/transformers-license.txt"
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/microsoft/onnxruntime/main/LICENSE -o "$dest/ort-license.txt"
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/FlagOpen/FlagEmbedding/master/LICENSE -o "$dest/bge-license.txt"
+      - name: Fetch browser indexes built from public sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list --workflow indexes.yml --branch main --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run watch "$id" --exit-status --interval 30
+          gh run download "$id" -n shows -D web/dist/catalog
+          gh run download "$id" -n sift -D web/dist/catalog
+      - name: Exercise the hosted build in Chrome
+        run: |
+          python3 -m http.server 8181 --bind 127.0.0.1 --directory web/dist &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          node web/pages-smoke.mjs
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: web/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deploy

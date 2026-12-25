@@ -202,6 +202,7 @@ export default function Discover({get,Replay}){
     </div>
     {error&&<p role="alert">{error}</p>}
     {busy&&!result&&<p role="status">{mode==='topic'?'Encoding locally… The first search loads the model.':'Finding shows…'}</p>}
+    {import.meta.env.MODE==='pages'&&mode==='topic'&&<p className="explain">The first description search downloads the browser encoder. Your text stays on this device.</p>}
     {!request&&<p>Choose a show or describe a story to get recommendations.</p>}
     {result&&<section aria-busy={busy}>
       <div className="between picks"><h2>Your picks<em>.</em></h2>

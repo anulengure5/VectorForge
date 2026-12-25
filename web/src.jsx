@@ -3,12 +3,14 @@ import {createRoot} from 'react-dom/client'
 import './style.css'
 import Discover from './Discover.jsx'
 
+const pages = import.meta.env.MODE==='pages'
 const modes = ['Exact', 'HNSW', 'IVF-Flat', 'IVF-PQ']
 const count = value => value.toLocaleString('en-US')
 const sizeName = n => n === 1000000 ? '1M' : n / 1000 + 'K'
 const time = us => us >= 1000 ? (us / 1000).toFixed(2) + ' ms' : us.toFixed(1) + ' µs'
 
 async function get(path, signal) {
+  if(pages)return (await import('./pages.js')).get(path, signal)
   const response = await fetch('/api/' + path, {signal})
   const value = await response.json()
   if (!response.ok || value.error) throw Error(value.error || 'Request failed')
@@ -211,6 +213,7 @@ function Lab({meta,settings,setSettings}) {
       </select></label>}
       <button className="blue" disabled={pending}>{pending?'Loading…':'Search ↗'}</button>
     </form>
+    {pages&&pending&&!result&&<p role="status">Loading the {sizeName(meta.rows)} index and C++ engine in your browser…</p>}
     {error?<p role="alert">{error}</p>:result && <div aria-busy={pending}><Results key={JSON.stringify(result.settings)} result={result} meta={meta}/></div>}
   </>
 }
@@ -223,7 +226,7 @@ function Benchmarks({meta}) {
   if(!visible.length)return <p>{error || 'No recorded runs for this size. Run the benchmark sweep first.'}</p>
   return <>
     <div className="between"><h2>Benchmark lab<em>.</em></h2><span>200 queries × 3 passes / K = 10</span></div>
-    <figure className="panel"><img alt="Recall at 10 versus mean query latency for the selected dataset" src={'/api/recall?size='+meta.rows}/></figure>
+    <figure className="panel"><img alt="Recall at 10 versus mean query latency for the selected dataset" src={pages?'./catalog/recall-'+meta.rows+'.svg':'/api/recall?size='+meta.rows}/></figure>
     <div className="panel tablebox"><table>
       <thead><tr>{['Method','ef / probes','Threads','Recall','Mean','p95','Speedup','QPS','Build','MiB¹'].map(label=><th key={label}>{label}</th>)}</tr></thead>
       <tbody>{visible.map(r=><tr key={[r.method,r.budget,r.workers].join('/')}>
@@ -252,23 +255,28 @@ function App(){
   const [error,setError]=useState('')
   useEffect(()=>{get('indexes').then(list=>{
     if (!list.length) throw Error('Build a local SIFT index first.')
-    const initial=list.find(m=>m.rows===100000)||list[0]
+    const initial=list.find(m=>m.rows===(pages?10000:100000))||list[0]
     setSettings(s=>({...s,size:initial.rows,method:initial.m?1:0}))
     setIndexes(list)
   }).catch(e=>setError(e.message))},[])
   const meta=indexes.find(m=>m.rows===settings.size)
+  const [fullBench,setFullBench]=useState(false)
+  const million=pages&&tab==='Benchmarks'&&fullBench
   return <main>
     <header><b className="mark">VF</b><span>{tab==='Discover'?'TV series / Cosine + MMR':'SIFT1M / 128 dimensions'}</span>
       <nav>{tabs.map(t=><button key={t} aria-pressed={t===tab} onClick={()=>{location.hash=t.toLowerCase()}}>{t}</button>)}</nav>
     </header>
     {tab==='Discover'?<Discover get={get} Replay={Replay} Stats={Stats}/>:<>
     <div className="between hero"><h1>VectorForge<em>.</em></h1>
-    <label>Dataset<select value={settings.size} onChange={e=>{
+    <label>Dataset<select value={million?1000000:settings.size} onChange={e=>{
+      if(pages&&+e.target.value===1000000){setFullBench(true);return}
+      setFullBench(false)
       const target=indexes.find(i=>i.rows===+e.target.value)
       const method=settings.method===1&&!target.m?2:settings.method
       setSettings({...settings,size:target.rows,method,budget:method===1?64:4})
-    }}>{indexes.map(i=><option value={i.rows} key={i.rows}>{sizeName(i.rows)} vectors</option>)}</select></label></div>
-    {error?<p role="alert">{error}</p>:meta && (tab==='Search'?<Lab key={meta.rows} {...{meta,settings,setSettings}}/>:<Benchmarks meta={meta}/>)}
+    }}>{indexes.filter(i=>!pages||tab==='Benchmarks'||i.rows!==1000000).map(i=><option value={i.rows} key={i.rows}>{sizeName(i.rows)} vectors</option>)}</select></label></div>
+    {pages&&<p>{tab==='Search'?'Live browser search · C++ via WebAssembly · 1K to 100K vectors':'Recorded native benchmarks · 1K to 1M vectors'} · <a href="https://github.com/anulengure5/VectorForge">Source on GitHub ↗</a></p>}
+    {error?<p role="alert">{error}</p>:meta && (tab==='Search'?<Lab key={meta.rows} {...{meta,settings,setSettings}}/>:<Benchmarks meta={million?{rows:1000000}:meta}/>)}
     </>}
   </main>
 }
