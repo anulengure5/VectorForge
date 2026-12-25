@@ -33,6 +33,7 @@ async function embed(text){
   if(lastTopic?.text===text)return lastTopic.values
   if(!extractor){
     const {pipeline,env}=await import(/* @vite-ignore */root+'model/transformers.min.js')
+    env.allowLocalModels=true
     env.allowRemoteModels=false
     env.localModelPath=root+'model/'
     env.backends.onnx.wasm.numThreads=1
