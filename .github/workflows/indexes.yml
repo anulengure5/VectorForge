@@ -1,0 +1,59 @@
+name: Prepare browser indexes
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/indexes.yml']
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  shows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Prepare public TVmaze catalogue
+        run: |
+          mkdir -p data bundle
+          python -u discover/download.py &
+          pid=$!
+          python -m pip install --quiet --index-url https://download.pytorch.org/whl/cpu torch==2.10.0
+          python -m pip install --quiet -r discover/requirements.txt
+          python -c "from build import compile_program; compile_program('shows')"
+          wait "$pid"
+          python discover/reconcile.py
+          python discover/audit.py
+          python -u discover/encode.py
+          python discover/publish.py
+          python discover/verify.py
+          python -c "from discover.service import discovery; import json; print(json.dumps(discovery().info))" > bundle/catalogue.json
+          dir="data/tvmaze/$(cat data/tvmaze/CURRENT)"
+          gzip -n -c "$dir/shows.json" > bundle/shows.json.gz
+          gzip -n -c "$dir/shows.vf" > bundle/shows.vf.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shows
+          path: bundle
+          retention-days: 30
+  sift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build SIFT search snapshots
+        run: |
+          python3 benchmarks/download.py --rows 100000
+          python3 -c "from build import compile_program; compile_program('build')"
+          python3 build.py index --sizes 1000 10000 100000
+          mkdir bundle
+          for file in data/*.vf data/query.f32; do
+            gzip -n -c "$file" > "bundle/$(basename "$file").gz"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sift
+          path: bundle
+          retention-days: 30
