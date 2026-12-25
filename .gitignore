@@ -1,0 +1,14 @@
+/data/
+/web/node_modules/
+/web/dist/
+__pycache__/
+*.pyc
+*.exe
+*.o
+/PROJECT_PLAN.md
+/.env
+.env.*
+*.pem
+*.key
+/.venv/
+/web/.env

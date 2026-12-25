@@ -1,0 +1,8 @@
+{
+  "name": "vectorforge-lab",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "vite build" },
+  "dependencies": { "react": "19.2.6", "react-dom": "19.2.6" },
+  "devDependencies": { "vite": "6.3.5", "playwright-core": "1.66.1" }
+}
