@@ -242,6 +242,22 @@ function Benchmarks({meta}) {
 }
 
 const tabs=['Search','Benchmarks','Discover']
+function Downloads(){
+  const [progress,setProgress]=useState(null)
+  useEffect(()=>{
+    const change=e=>setProgress(e.detail)
+    window.addEventListener('vf-download',change)
+    return ()=>window.removeEventListener('vf-download',change)
+  },[])
+  if(!progress)return null
+  const {name,loaded,total}=progress
+  const file=name.includes('onnx')?'Text encoder':name.includes('wasm')?'Model runtime':
+    name.includes('json')?'Catalogue':name.includes('f32')?'Query vectors':'Search index'
+  return <div className="bar" role="status"><b>Downloading {file}</b>
+    <progress aria-label={file} value={loaded} max={total}/>
+    <span>{(loaded/1048576).toFixed(1)} / {(total/1048576).toFixed(1)} MB</span>
+  </div>
+}
 const activeTab=()=>tabs.find(t=>'#'+t.toLowerCase()===location.hash)||'Search'
 function App(){
   const [indexes,setIndexes]=useState([])
@@ -266,6 +282,7 @@ function App(){
     <header><b className="mark">VF</b><span>{tab==='Discover'?'TV series / Cosine + MMR':'SIFT1M / 128 dimensions'}</span>
       <nav>{tabs.map(t=><button key={t} aria-pressed={t===tab} onClick={()=>{location.hash=t.toLowerCase()}}>{t}</button>)}</nav>
     </header>
+    {pages&&<Downloads/>}
     {tab==='Discover'?<Discover get={get} Replay={Replay} Stats={Stats}/>:<>
     <div className="between hero"><h1>VectorForge<em>.</em></h1>
     <label>Dataset<select value={million?1000000:settings.size} onChange={e=>{

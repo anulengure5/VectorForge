@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',headless:true})
 try{
   const page=await browser.newPage({viewport:{width:1280,height:950}})
-  page.setDefaultTimeout(120000)
+  page.setDefaultTimeout(process.env.VF_URL?600000:120000)
   page.on('pageerror',e=>console.log('Page error',e.message))
   page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,400))})
   page.on('response',r=>{if(!r.ok()&&r.status()!==304)console.log(r.status(),r.url().split('?')[0])})

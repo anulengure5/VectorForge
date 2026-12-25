@@ -1,5 +1,44 @@
 // All computation happens in a worker. Only one snapshot is resident in WebAssembly.
 let engine, active, queriesReady, shows, extractor, lastTopic, root
+let parts
+const network=self.fetch.bind(self)
+
+// Keep the file URLs expected by Transformers.js and ONNX Runtime. Only the
+// exact same-origin files listed in the deployment manifest use this transport.
+async function fetchParts(input,options){
+  const url=new URL(input.url||input,self.location.href).href
+  const relative=url.startsWith(root)?url.slice(root.length):''
+  const spec=parts[relative]
+  if(!spec)return network(input,options)
+  const count=Math.ceil(spec.size/spec.chunk)
+  const data=new Uint8Array(spec.size)
+  const name=relative.split('/').pop()
+  let next=0, loaded=0
+  async function download(){
+    while(next<count){
+      const index=next++
+      const offset=index*spec.chunk
+      for(let attempt=0;attempt<3;attempt++){
+        try{
+          const res=await network(root+spec.path+'/'+index+'.bin',{signal:AbortSignal.timeout(90000)})
+          if(!res.ok)throw Error('HTTP '+res.status)
+          const part=new Uint8Array(await res.arrayBuffer())
+          if(part.length!==Math.min(spec.chunk,spec.size-offset))throw Error('Incomplete file')
+          data.set(part,offset)
+          loaded+=part.length
+          self.postMessage({progress:{name,loaded,total:spec.size}})
+          break
+        }catch(e){
+          if(attempt===2)throw Error('Could not download '+name+'. Retry the search.')
+          await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)))
+        }
+      }
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(10,count)},download))
+  const mime=relative.endsWith('.wasm')?'application/wasm':'application/octet-stream'
+  return new Response(data,{headers:{'Content-Type':mime,'Content-Length':String(data.length)}})
+}
 async function bytes(file){
   const res=await fetch(root+'catalog/'+file+'.gz')
   if(!res.ok)throw Error('Download failed for '+file+'. Check the connection and retry.')
@@ -64,7 +103,11 @@ async function handle(path){
     await load(p.size)
     return JSON.parse(engine.search([p.query,p.method,p.k,p.budget].map(Number).join(' ')))
   }
-  if(!shows)shows=JSON.parse(new TextDecoder().decode(await bytes('shows.json')))
+  if(!shows){
+    const catalogue=bytes('shows.json')
+    const [json]=await Promise.all([catalogue,route==='discover/search'?load('shows'):null])
+    shows=JSON.parse(new TextDecoder().decode(json))
+  }
   if(route==='discover/suggest')return suggest(p.q||'')
   if(route!=='discover/search')throw Error('Unknown search mode')
   const seeds=p.mode==='title'?p.q.split(',').map(x=>shows.findIndex(s=>s.id===Number(x))):[]
@@ -94,7 +137,14 @@ self.onmessage=({data})=>{
   queue=queue.then(async()=>{
     root=data.root
     const id=data.id
-    try {self.postMessage({id,result:await handle(data.path)})}
+    try {
+      if(!parts){
+        parts=await (await network(root+'parts.json')).json()
+        self.fetch=fetchParts
+      }
+      self.postMessage({id,result:await handle(data.path)})
+    }
     catch(e){self.postMessage({id,error:e.message||'Cannot open the search data. Reload to retry.'})}
+    finally{self.postMessage({progress:null})}
   })
 }

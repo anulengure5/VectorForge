@@ -56,6 +56,7 @@ jobs:
           gh run watch "$id" --exit-status --interval 30
           gh run download "$id" -n shows -D web/dist/catalog
           gh run download "$id" -n sift -D web/dist/catalog
+          python3 web/split-assets.py
       - name: Exercise the hosted build in Chrome
         run: |
           python3 -m http.server 8181 --bind 127.0.0.1 --directory web/dist &

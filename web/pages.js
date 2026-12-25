@@ -6,7 +6,11 @@ const pending = new Map()
 function query(path,signal){
   if(!worker){
     worker=new Worker(new URL('./search-worker.js',import.meta.url),{type:'module'})
-    worker.onmessage=({data:{id,result,error}})=>{
+    worker.onmessage=({data:{id,result,error,progress}})=>{
+      if(progress!==undefined){
+        window.dispatchEvent(new CustomEvent('vf-download',{detail:progress}))
+        return
+      }
       const waiter=pending.get(id)
       if(!waiter)return
       pending.delete(id)
